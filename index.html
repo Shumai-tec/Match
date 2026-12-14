@@ -10,30 +10,46 @@
 :root{color-scheme:light;--bg:#14506b;--paper:#f6d65a;--ink:#14232b;--wood:#a8672a;--head:#c9262c;--ghost:#0002}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0b2531;--paper:#d9bd52}}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:sans-serif}
-main{max-width:620px;margin:auto;padding:16px}
-h1{font-family:'Dela Gothic One',sans-serif;color:var(--paper);font-size:3rem;margin:8px 0}
+h1{margin:0}.logo{display:block;margin:14px auto 0;width:min(380px,80%);height:auto}
+.wrap{max-width:920px;margin:auto;padding:12px 16px;display:grid;grid-template-columns:240px 1fr;gap:18px;align-items:start}
+.wrap.out{grid-template-columns:1fr;max-width:620px}
+aside{position:sticky;top:12px}
 section{background:var(--paper);border:3px double var(--ink);outline:6px solid var(--paper);padding:12px;margin:22px 6px}
+aside section{margin:8px 6px 18px}
 input,select,button{font:inherit;padding:8px;margin:3px;border:2px solid var(--ink);background:#fff;color:#14232b}
 button{cursor:pointer;font-weight:bold}button:disabled{opacity:.4}
-nav button.on{background:var(--head);color:#fff}
-.ex{font-family:'Dela Gothic One',monospace;font-size:1.8rem;letter-spacing:.1em;margin:4px 0}
+#tabs{display:flex;flex-direction:column}#tabs button{margin:4px 6px;text-align:left}
+#tabs button.on{background:var(--head);color:#fff}
+.bar{height:8px;background:#0003;margin:3px 0}.bar i{display:block;height:100%;background:var(--head)}
+#bar div{margin-bottom:10px}#bar h2{margin:0 0 10px}
+.stock{display:flex;gap:2px}.stock svg{width:16px;height:36px}
+.chip{display:inline-block;padding:1px 8px;border:2px solid;margin:2px 6px 2px 0;font-weight:bold;font-size:.85rem}
+.c1{background:var(--head);border-color:var(--head);color:#fff}.c2{color:#0d4a73}.c3{color:#1e6b34}
+.meta{margin:6px 0}
 .board{display:flex;justify-content:center}
 .board svg{flex:0 1 62px;min-width:0;touch-action:manipulation}
+.mini{justify-content:flex-start}.mini svg{flex:0 1 38px}
 g{cursor:pointer}
+@media(max-width:720px){
+ .wrap{grid-template-columns:1fr;padding-bottom:76px}aside{position:static}
+ #tabs{position:fixed;left:0;right:0;bottom:0;flex-direction:row;gap:4px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--ink);z-index:5}
+ #tabs button{flex:1;margin:0;text-align:center}
+}
 </style>
 </head>
 <body>
+<header><h1><img class="logo" src="logo.png" alt="Match!"></h1></header>
+<div class="wrap out" id="wrap">
+<aside id="side" hidden>
+  <section id="bar"></section>
+  <nav id="tabs"><button data-t="hot">烈火の問題</button><button data-t="make">マッチ工房</button><button data-t="mine">マイ箱</button></nav>
+</aside>
 <main>
-<h1>Match!</h1>
 <section id="auth">
   <input id="name" maxlength="20" placeholder="ニックネーム" autocomplete="username">
   <input id="pin" type="password" inputmode="numeric" maxlength="10" placeholder="暗証番号（6〜10桁）" autocomplete="current-password">
   <button id="login">ログイン</button><button id="signup">はじめて登録</button>
 </section>
-<section id="bar" hidden></section>
-<nav id="tabs" hidden>
-  <button data-t="hot">烈火の問題</button><button data-t="make">マッチ工房</button><button data-t="mine">マイ箱</button>
-</nav>
 <p id="msg" role="status" style="color:var(--paper);min-height:1.4em"></p>
 <section id="play" hidden></section>
 <section id="make" hidden>
@@ -46,9 +62,10 @@ g{cursor:pointer}
 </section>
 <div id="list"></div>
 </main>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-// ↓ Supabaseの値に書き換える（anon / publishable キーのみ）
+// Supabase（公開用キーのみ。service_role / secret は絶対に入れない）
 const URL_ = 'https://obuiyixsvpphnwkeqava.supabase.co';
 const KEY = 'sb_publishable_t-HPEf1AWcz50uGD6cBXfA_WQ9aIHsj';
 
@@ -100,18 +117,37 @@ async function auth(fn) {
 $('login').onclick = () => auth('login');
 $('signup').onclick = () => auth('signup');
 
+const slot = (m, op, i, full) => '<svg viewBox="0 0 60 92">' + SEG[op ? 'o' : 'd'].map(([a,b,c,d], s) => {
+  const ln = (col, w) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
+  const lit = m >> s & 1;
+  if (!full && !lit) return '';
+  return `<g data-i="${i}" data-s="${s}">${full ? ln('transparent', 13) : ''}${lit ? ln('var(--wood)', 5) + `<circle cx="${c}" cy="${d}" r="4" fill="var(--head)"/>` : ln('var(--ghost)', 3)}</g>`;
+}).join('') + '</svg>';
+const prog = xp => { let l = 1, need = 100; while (xp >= need && l < 100) { xp -= need; need += 5; l++; } return l >= 100 ? [1, 1] : [xp, need]; };
+const chip = (t, c) => Object.assign(el('span', t), {className: 'chip ' + c});
+
 function show() {
   const on = !!tok;
-  $('auth').hidden = on; $('bar').hidden = !on; $('tabs').hidden = !on;
+  $('wrap').className = on ? 'wrap' : 'wrap out';
+  $('auth').hidden = on; $('side').hidden = !on;
   if (!on) { ['play','make'].forEach(i => $(i).hidden = true); $('list').replaceChildren(); return; }
   load();
 }
 
 async function load() {
   me = await rpc('me'); rows = await rpc('list_puzzles') || [];
-  const lv = (n, names) => `Lv${n} ${names[(n - 1) / 10 | 0]}`;
+  const row = (label, lv, names, xp) => {
+    const [x, n] = prog(xp), w = el('div'), bar = el('div'), fill = el('i');
+    fill.style.width = (x / n * 100) + '%'; bar.className = 'bar'; bar.append(fill);
+    w.append(el('b', `${label} Lv${lv} ${names[(lv - 1) / 10 | 0]}`), bar, el('small', lv >= 100 ? 'MAX' : `あと ${n - x}XP`));
+    return w;
+  };
+  const stock = el('div'); stock.className = 'stock';
+  stock.innerHTML = Array.from({length: me.stock_max}, (_, i) => { const used = i < me.stock_used;
+    return `<svg viewBox="0 0 10 36"><rect x="4" y="8" width="2" height="27" rx="1" fill="${used ? '#555' : 'var(--wood)'}"/><circle cx="5" cy="6" r="4.5" fill="${used ? '#222' : 'var(--head)'}"/></svg>`; }).join('');
   const out = el('button', 'ログアウト'); out.onclick = logout;
-  $('bar').replaceChildren(el('span', `${me.name}さん ／ 挑戦者 ${lv(me.lv_c, CN)}（${me.xp_c}XP） ／ 作問者 ${lv(me.lv_m, MN)}（${me.xp_m}XP） ／ ストック ${me.stock_used}/${me.stock_max} ／ 今日の諦め ${me.giveups}/1 `), out);
+  $('bar').replaceChildren(el('h2', '@' + me.name), row('挑戦者', me.lv_c, CN, me.xp_c), row('作問者', me.lv_m, MN, me.xp_m),
+    el('b', `ストック ${me.stock_used}/${me.stock_max}`), stock, el('p', `今日の諦め ${me.giveups}/1`), out);
   render();
 }
 
@@ -126,8 +162,11 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b
 
 const act = (label, fn) => { const b = el('button', label); b.onclick = async () => { await fn(); }; return b; };
 function card(r) {
-  const s = el('section'), ex = el('div', r.expr); ex.className = 'ex';
-  s.append(ex, el('p', `${r.author}さんの問題 ／ ${r.moves}本動かす ／ 挑戦中 ${r.active}人 ・ 正解 ${r.solved}人`));
+  const s = el('section'), mini = el('div'), meta = el('p');
+  mini.className = 'board mini'; meta.className = 'meta';
+  mini.innerHTML = [...r.expr].map((c, i) => slot(mask(c), c in OPS, i, false)).join('');
+  meta.append(el('b', '@' + r.author + ' '), chip(`${r.moves}本動かす`, 'c1'), chip(`挑戦中 ${r.active}人`, 'c2'), chip(`正解 ${r.solved}人`, 'c3'));
+  s.append(mini, meta);
   const go = async (fn, a) => { if (await rpc(fn, a)) load(); };
   if (r.mine) s.append(el('b', '自分の問題'));
   else if (!r.status || r.status === 'gaveup') s.append(act(r.status ? 'もう一度挑戦（XPなし）' : '挑戦する！', () => go('challenge', {p_id: r.id})));
@@ -148,10 +187,7 @@ function openBoard(title, expr, moves, onAnswer) {
   const board = el('div'); board.className = 'board';
   const info = el('p'), ok = el('button', '答え合わせ'), reset = el('button', 'やり直す'), close = el('button', '閉じる');
   const draw = () => {
-    board.innerHTML = now.map((m, i) => '<svg viewBox="0 0 60 92">' + SEG[isOp[i] ? 'o' : 'd'].map(([a,b,c,d], s) => {
-      const line = (color, w) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`;
-      return `<g data-i="${i}" data-s="${s}">${line('transparent',13)}${m>>s&1 ? line('var(--wood)',5) + `<circle cx="${c}" cy="${d}" r="4" fill="var(--head)"/>` : line('var(--ghost)',3)}</g>`;
-    }).join('') + '</svg>').join('');
+    board.innerHTML = now.map((m, i) => slot(m, isOp[i], i, true)).join('');
     const used = now.reduce((n, m, i) => n + [0,1,2,3,4,5,6].filter(s => start[i]>>s&1 && !(m>>s&1)).length, 0);
     info.textContent = held ? '置きたい場所をタップ' : `動かした本数 ${used} / ${moves}`;
     ok.disabled = held || used !== moves;
