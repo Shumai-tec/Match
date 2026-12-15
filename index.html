@@ -104,17 +104,17 @@ try { tok = localStorage.getItem('match-token'); } catch {}
 
 const say = t => $('msg').textContent = t;
 const el = (tag, text) => Object.assign(document.createElement(tag), {textContent: text || ''});
-const mask = c => c in OPS ? OPS[c] : DIGITS[c];
+const mask = c => c in OPS ? OPS[c] : c === '_' ? 0 : DIGITS[c];
 const pc = x => x.toString(2).replace(/0/g, '').length;
-const toChar = (m, op) => op ? Object.keys(OPS).find(k => OPS[k] === m) || '?' : DIGITS.includes(m) ? String(DIGITS.indexOf(m)) : '?';
+const toChar = (m, op) => m === 0 ? '_' : op ? Object.keys(OPS).find(k => OPS[k] === m) || '?' : DIGITS.includes(m) ? String(DIGITS.indexOf(m)) : '?';
 const sum = s => s.match(/[+-]?\d+/g).reduce((t, n) => t + +n, 0);
 const holds = a => /^-?\d+([+-]\d+)*=-?\d+([+-]\d+)*$/.test(a) && sum(a.split('=')[0]) === sum(a.split('=')[1]);
 const find = (q, n) => {
   const ms = [...q].map(mask), out = [];
   (function go(i, a, off, on) {
     if (off > n || on > n) return;
-    if (i === ms.length) { if (off === n && on === n && holds(a)) out.push(a); return; }
-    for (const c of (q[i] in OPS ? '+-=' : '0123456789')) { const m = mask(c); go(i + 1, a + c, off + pc(ms[i] & ~m), on + pc(m & ~ms[i])); }
+    if (i === ms.length) { if (off === n && on === n && holds(a.replace(/_/g, ''))) out.push(a); return; }
+    for (const c of (q[i] in OPS ? '+-=_' : '0123456789_')) { const m = mask(c); go(i + 1, a + c, off + pc(ms[i] & ~m), on + pc(m & ~ms[i])); }
   })(0, '', 0, 0);
   return out;
 };
@@ -217,7 +217,7 @@ function card(r) {
       const ans = find(r.expr, r.moves);
       box.append(el('b', ans.length ? `答え ${ans.length}通り` : '答えが見つかりません'));
       ans.slice(0, 6).forEach(a => { const row = el('div'); row.className = 'board sm';
-        row.innerHTML = [...a].map((c, i) => slot(mask(c), c in OPS, i, false)).join(''); box.append(row, el('small', a)); });
+        row.innerHTML = [...a].map((c, i) => slot(mask(c), c in OPS, i, false)).join(''); box.append(row, el('small', a.replace(/_/g, ''))); });
     }));
   }
   return sec;
@@ -256,7 +256,7 @@ const readExpr = () => {
 $('help').onclick = () => {
   const q = readExpr(); if (!q) return;
   const a = find(q.expr, q.moves);
-  $('found').textContent = a.length ? `答えの候補 ${a.length}個：${a.slice(0, 5).join(' ／ ')}` : 'この式と本数では作れません';
+  $('found').textContent = a.length ? `答えの候補 ${a.length}個：${a.slice(0, 5).map(x => x.replace(/_/g, '')).join(' ／ ')}` : 'この式と本数では作れません';
 };
 $('try').onclick = () => {
   const q = readExpr(); if (!q) return;
