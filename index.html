@@ -92,7 +92,7 @@ const mask = c => c in OPS ? OPS[c] : DIGITS[c];
 const pc = x => x.toString(2).replace(/0/g, '').length;
 const toChar = (m, op) => op ? Object.keys(OPS).find(k => OPS[k] === m) || '?' : DIGITS.includes(m) ? String(DIGITS.indexOf(m)) : '?';
 const sum = s => s.match(/[+-]?\d+/g).reduce((t, n) => t + +n, 0);
-const holds = a => /^\d+([+-]\d+)*=\d+([+-]\d+)*$/.test(a) && sum(a.split('=')[0]) === sum(a.split('=')[1]);
+const holds = a => /^-?\d+([+-]\d+)*=-?\d+([+-]\d+)*$/.test(a) && sum(a.split('=')[0]) === sum(a.split('=')[1]);
 const find = (q, n) => {
   const ms = [...q].map(mask), out = [];
   (function go(i, a, off, on) {
