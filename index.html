@@ -35,6 +35,12 @@ button{cursor:pointer;font-weight:bold}button:disabled{opacity:.4}
 #sorts{margin:0 0 -8px}#sorts button{border-radius:999px;padding:5px 14px;margin:0 6px;background:#fffc}
 #sorts button.on{background:var(--head);color:#fff}
 @media(min-width:721px){
+ body{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+ header{flex:none}
+ .wrap{flex:1;min-height:0;width:100%;box-sizing:border-box;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+ aside,main{position:static;overflow-y:auto;min-height:0}
+}
+@media(min-width:721px){
  .card{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:16px}
  .card .chip{display:block;width:fit-content}
  .card .mini{justify-content:center;align-items:center;min-height:96px}
@@ -190,7 +196,7 @@ function card(r) {
   const sec = el('section'), s = el('div'), mini = el('div'), meta = el('p');
   mini.className = 'board mini'; meta.className = 'meta';
   mini.innerHTML = [...r.expr].map((c, i) => slot(mask(c), c in OPS, i, false)).join('');
-  meta.append(el('b', '@' + r.author + ' '), chip(`${r.moves}本動かす`, 'c1'), chip(`挑戦者 ${r.challengers}人`, 'c2'), chip(`挑戦中 ${r.active}人`, 'c2'), chip(`正解 ${r.solved}人`, 'c3'));
+  meta.append(el('b', '@' + r.author + ' '), chip(`${r.moves}本動かす`, 'c1'), chip(`挑戦者 ${r.challengers}人`, 'c2'), chip(`挑戦中 ${r.active}人`, 'c2'), chip(`正解者 ${r.solved}人`, 'c3'));
   sec.className = 'card ' + (r.mine ? 'k-mine' : r.status === 'active' ? 'k-act' : r.status === 'solved' ? 'k-done' : '');
   sec.append(mini, s); s.append(meta);
   const go = async (fn, a) => { if (await rpc(fn, a)) load(); };
