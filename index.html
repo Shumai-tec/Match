@@ -14,7 +14,7 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;background:linear-grad
 @media(prefers-color-scheme:dark){body::before{background:linear-gradient(#000b,#000b),url(bg.jpg) center/cover no-repeat}}
 #msg{text-shadow:0 1px 3px #000}
 h1{margin:0}.logo{display:block;margin:14px auto 0;width:min(380px,80%);height:auto}
-.wrap{max-width:920px;margin:auto;padding:12px 16px;display:grid;grid-template-columns:240px 1fr;gap:18px;align-items:start}
+.wrap{max-width:1040px;margin:auto;padding:12px 16px;display:grid;grid-template-columns:240px 1fr;gap:18px;align-items:start}
 .wrap.out{grid-template-columns:1fr;max-width:620px}
 aside{position:sticky;top:12px}
 section{background:var(--paper);border:3px double var(--ink);outline:6px solid var(--paper);padding:12px;margin:22px 6px}
@@ -30,7 +30,15 @@ button{cursor:pointer;font-weight:bold}button:disabled{opacity:.4}
 .c1{background:var(--head);border-color:var(--head);color:#fff}.c2{color:#0d4a73}.c3{color:#1e6b34}
 .k-mine{--paper:#8fd0e0}.k-act{--paper:#f0a35e}
 @media(prefers-color-scheme:dark){.k-mine{--paper:#6fb2c4}.k-act{--paper:#d98a42}}
-.meta{margin:6px 0}
+.meta{margin:6px 0}.meta b{display:block;font-size:1.1rem;margin-bottom:4px}
+#sorts{margin:0 0 -8px}#sorts button{border-radius:999px;padding:5px 14px;margin:0 6px;background:#fffc}
+#sorts button.on{background:var(--head);color:#fff}
+@media(min-width:721px){
+ .card{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:16px}
+ .card .chip{display:block;width:fit-content}
+ .card .mini{justify-content:center;align-items:center;min-height:120px}
+ .card .mini svg{flex:0 1 auto;height:100%;max-height:170px;min-width:0}
+}
 .board{display:flex;justify-content:center}
 .board svg{flex:0 1 62px;min-width:0;touch-action:manipulation}
 .mini{justify-content:flex-start}.mini svg{flex:0 1 38px}
@@ -65,6 +73,7 @@ g{cursor:pointer}
   <p id="found"></p>
   <button id="try">自分で解いて投稿</button>
 </section>
+<div id="sorts" hidden><button data-s="new">新しい順</button><button data-s="pop">人気順</button></div>
 <div id="list"></div>
 </main>
 </div>
@@ -83,7 +92,7 @@ const SEG = {
 };
 const CN = ['火種','灯火','蝋燭','松明','かがり火','焚き火','紅蓮','業火','太陽','不死鳥'];
 const MN = ['見習い','弟子','職人','熟練工','親方','匠','名匠','名工','巨匠','家元'];
-let tok = null, me = null, rows = [], tab = 'hot';
+let tok = null, me = null, rows = [], tab = 'hot', sortBy = 'new';
 try { tok = localStorage.getItem('match-token'); } catch {}
 
 const say = t => $('msg').textContent = t;
@@ -159,20 +168,24 @@ async function load() {
 function render() {
   document.querySelectorAll('nav button').forEach(b => b.className = b.dataset.t === tab ? 'on' : '');
   $('make').hidden = tab !== 'make';
-  let list = tab === 'hot' ? [...rows].sort((a, b) => b.active - a.active || b.solved - a.solved) : tab === 'mine' ? rows.filter(r => r.mine || r.status) : [];
+  const base = tab === 'hot' ? rows : tab === 'mine' ? rows.filter(r => r.mine || r.status) : [];
+  const list = [...base].sort(sortBy === 'pop' ? (a, b) => b.active - a.active || b.solved - a.solved || b.id - a.id : (a, b) => b.id - a.id);
+  $('sorts').hidden = tab === 'make';
+  document.querySelectorAll('#sorts button').forEach(b => b.className = b.dataset.s === sortBy ? 'on' : '');
   $('list').replaceChildren(...list.map(card));
   if (tab !== 'make' && !list.length) $('list').append(el('section', tab === 'hot' ? 'まだ問題がありません。マッチ工房で最初の1問を出そう！' : 'まだ何もありません。'));
 }
+document.querySelectorAll('#sorts button').forEach(b => b.onclick = () => { sortBy = b.dataset.s; render(); });
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.t; say(''); render(); });
 
 const act = (label, fn) => { const b = el('button', label); b.onclick = async () => { await fn(); }; return b; };
 function card(r) {
-  const s = el('section'), mini = el('div'), meta = el('p');
+  const sec = el('section'), s = el('div'), mini = el('div'), meta = el('p');
   mini.className = 'board mini'; meta.className = 'meta';
   mini.innerHTML = [...r.expr].map((c, i) => slot(mask(c), c in OPS, i, false)).join('');
   meta.append(el('b', '@' + r.author + ' '), chip(`${r.moves}本動かす`, 'c1'), chip(`挑戦中 ${r.active}人`, 'c2'), chip(`正解 ${r.solved}人`, 'c3'));
-  s.className = r.mine ? 'k-mine' : r.status === 'active' ? 'k-act' : '';
-  s.append(mini, meta);
+  sec.className = 'card ' + (r.mine ? 'k-mine' : r.status === 'active' ? 'k-act' : '');
+  sec.append(mini, s); s.append(meta);
   const go = async (fn, a) => { if (await rpc(fn, a)) load(); };
   if (r.mine) s.append(el('b', '自分の問題'));
   else if (!r.status || r.status === 'gaveup') s.append(act(r.status ? 'もう一度挑戦（XPなし）' : '挑戦する！', () => go('challenge', {p_id: r.id})));
@@ -184,7 +197,7 @@ function card(r) {
       else if (res) $('play').querySelector('p').textContent = 'ざんねん、式が成り立ちません';
     })),
     act('諦める', () => confirm('諦めますか？（1日1問まで）') && go('giveup', {p_id: r.id})));
-  return s;
+  return sec;
 }
 
 function openBoard(title, expr, moves, onAnswer) {
