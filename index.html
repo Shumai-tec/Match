@@ -30,18 +30,19 @@ button{cursor:pointer;font-weight:bold}button:disabled{opacity:.4}
 .c1{background:var(--head);border-color:var(--head);color:#fff}.c2{color:#0d4a73}.c3{color:#1e6b34}
 .k-mine{--paper:#8fd0e0}.k-act{--paper:#f0a35e}
 @media(prefers-color-scheme:dark){.k-mine{--paper:#6fb2c4}.k-act{--paper:#d98a42}}
+.ans{grid-column:1/-1;margin-top:10px;border-top:2px dashed var(--ink);padding-top:8px}.sm{justify-content:flex-start}.sm svg{flex:0 1 26px}
 .meta{margin:6px 0}.meta b{display:block;font-size:1.1rem;margin-bottom:4px}
 #sorts{margin:0 0 -8px}#sorts button{border-radius:999px;padding:5px 14px;margin:0 6px;background:#fffc}
 #sorts button.on{background:var(--head);color:#fff}
 @media(min-width:721px){
  .card{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:16px}
  .card .chip{display:block;width:fit-content}
- .card .mini{justify-content:center;align-items:center;min-height:120px}
- .card .mini svg{flex:0 1 auto;height:100%;max-height:170px;min-width:0}
+ .card .mini{justify-content:center;align-items:center;min-height:96px}
+ .card .mini svg{flex:0 1 auto;height:100%;max-height:136px;min-width:0}
 }
 .board{display:flex;justify-content:center}
 .board svg{flex:0 1 62px;min-width:0;touch-action:manipulation}
-.mini{justify-content:flex-start}.mini svg{flex:0 1 38px}
+.mini{justify-content:flex-start}.mini svg{flex:0 1 30px}
 g{cursor:pointer}
 @media(max-width:720px){
  .wrap{grid-template-columns:1fr;padding-bottom:76px}aside{position:static}
@@ -55,7 +56,7 @@ g{cursor:pointer}
 <div class="wrap out" id="wrap">
 <aside id="side" hidden>
   <section id="bar"></section>
-  <nav id="tabs"><button data-t="hot">烈火の問題</button><button data-t="make">マッチ工房</button><button data-t="mine">マイ箱</button></nav>
+  <nav id="tabs"><button data-t="hot">烈火の問題</button><button data-t="tl">タイムライン</button><button data-t="make">マッチ工房</button><button data-t="mine">マイ箱</button></nav>
 </aside>
 <main>
 <section id="auth">
@@ -73,7 +74,7 @@ g{cursor:pointer}
   <p id="found"></p>
   <button id="try">自分で解いて投稿</button>
 </section>
-<div id="sorts" hidden><button data-s="new">新しい順</button><button data-s="pop">人気順</button></div>
+<div id="sorts" hidden></div>
 <div id="list"></div>
 </main>
 </div>
@@ -92,7 +93,7 @@ const SEG = {
 };
 const CN = ['火種','灯火','蝋燭','松明','かがり火','焚き火','紅蓮','業火','太陽','不死鳥'];
 const MN = ['見習い','弟子','職人','熟練工','親方','匠','名匠','名工','巨匠','家元'];
-let tok = null, me = null, rows = [], tab = 'hot', sortBy = 'new';
+let tok = null, me = null, rows = [], tab = 'hot';
 try { tok = localStorage.getItem('match-token'); } catch {}
 
 const say = t => $('msg').textContent = t;
@@ -165,17 +166,23 @@ async function load() {
   render();
 }
 
+const SORTS = {hot: [['pop','人気順'],['hard','難問順']], tl: [['new','新しい順'],['ch','挑戦者数順'],['sv','正解者数順']]};
+// 人気 = 挑戦者数+正解者数 / 難問 = 挑戦者数-正解者数（解けていない人が多い）
+const SKEY = {pop: r => r.challengers + r.solved, hard: r => r.challengers - r.solved, new: r => r.id, ch: r => r.challengers, sv: r => r.solved};
+let sortBy = {hot: 'pop', tl: 'new'}, asc = false;
+
 function render() {
   document.querySelectorAll('nav button').forEach(b => b.className = b.dataset.t === tab ? 'on' : '');
   $('make').hidden = tab !== 'make';
-  const base = tab === 'hot' ? rows : tab === 'mine' ? rows.filter(r => r.mine || r.status) : [];
-  const list = [...base].sort(sortBy === 'pop' ? (a, b) => b.active - a.active || b.solved - a.solved || b.id - a.id : (a, b) => b.id - a.id);
-  $('sorts').hidden = tab === 'make';
-  document.querySelectorAll('#sorts button').forEach(b => b.className = b.dataset.s === sortBy ? 'on' : '');
+  const base = tab === 'mine' ? rows.filter(r => r.mine || r.status) : tab === 'make' ? [] : rows;
+  const k = tab === 'mine' ? 'new' : sortBy[tab] || 'new', dir = asc && tab === 'tl' && k !== 'new' ? -1 : 1;
+  const list = [...base].sort((a, b) => (SKEY[k](b) - SKEY[k](a)) * dir || b.challengers - a.challengers || b.id - a.id);
+  const bar = $('sorts'); bar.hidden = tab === 'make' || tab === 'mine'; bar.replaceChildren();
+  (SORTS[tab] || []).forEach(([key, label]) => { const b = el('button', label); b.className = key === k ? 'on' : ''; b.onclick = () => { sortBy[tab] = key; render(); }; bar.append(b); });
+  if (tab === 'tl' && k !== 'new') { const d = el('button', asc ? '▲ 少ない順' : '▼ 多い順'); d.onclick = () => { asc = !asc; render(); }; bar.append(d); }
   $('list').replaceChildren(...list.map(card));
-  if (tab !== 'make' && !list.length) $('list').append(el('section', tab === 'hot' ? 'まだ問題がありません。マッチ工房で最初の1問を出そう！' : 'まだ何もありません。'));
+  if (tab !== 'make' && !list.length) $('list').append(el('section', tab === 'mine' ? 'まだ何もありません。' : 'まだ問題がありません。マッチ工房で最初の1問を出そう！'));
 }
-document.querySelectorAll('#sorts button').forEach(b => b.onclick = () => { sortBy = b.dataset.s; render(); });
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.t; say(''); render(); });
 
 const act = (label, fn) => { const b = el('button', label); b.onclick = async () => { await fn(); }; return b; };
@@ -183,7 +190,7 @@ function card(r) {
   const sec = el('section'), s = el('div'), mini = el('div'), meta = el('p');
   mini.className = 'board mini'; meta.className = 'meta';
   mini.innerHTML = [...r.expr].map((c, i) => slot(mask(c), c in OPS, i, false)).join('');
-  meta.append(el('b', '@' + r.author + ' '), chip(`${r.moves}本動かす`, 'c1'), chip(`挑戦中 ${r.active}人`, 'c2'), chip(`正解 ${r.solved}人`, 'c3'));
+  meta.append(el('b', '@' + r.author + ' '), chip(`${r.moves}本動かす`, 'c1'), chip(`挑戦者 ${r.challengers}人`, 'c2'), chip(`挑戦中 ${r.active}人`, 'c2'), chip(`正解 ${r.solved}人`, 'c3'));
   sec.className = 'card ' + (r.mine ? 'k-mine' : r.status === 'active' ? 'k-act' : '');
   sec.append(mini, s); s.append(meta);
   const go = async (fn, a) => { if (await rpc(fn, a)) load(); };
@@ -197,6 +204,16 @@ function card(r) {
       else if (res) $('play').querySelector('p').textContent = 'ざんねん、式が成り立ちません';
     })),
     act('諦める', () => confirm('諦めますか？（1日1問まで）') && go('giveup', {p_id: r.id})));
+  if (r.mine || r.status === 'solved') {
+    const box = el('div'); box.className = 'ans'; box.hidden = true; sec.append(box);
+    s.append(act('答えを見る', async () => {
+      box.hidden = !box.hidden; if (box.hidden || box.childElementCount) return;
+      const ans = find(r.expr, r.moves);
+      box.append(el('b', ans.length ? `答え ${ans.length}通り` : '答えが見つかりません'));
+      ans.slice(0, 6).forEach(a => { const row = el('div'); row.className = 'board sm';
+        row.innerHTML = [...a].map((c, i) => slot(mask(c), c in OPS, i, false)).join(''); box.append(row, el('small', a)); });
+    }));
+  }
   return sec;
 }
 
