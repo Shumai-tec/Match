@@ -31,7 +31,11 @@ button{cursor:pointer;font-weight:bold}button:disabled{opacity:.4}
 .k-mine{--paper:#8fd0e0}.k-act{--paper:#f0a35e}.k-done{--paper:#c6c6c2}
 @media(prefers-color-scheme:dark){.k-mine{--paper:#6fb2c4}.k-act{--paper:#d98a42}.k-done{--paper:#9d9d99}}
 .ans{grid-column:1/-1;margin-top:10px;border-top:2px dashed var(--ink);padding-top:8px}.sm{justify-content:flex-start}.sm svg{flex:0 1 26px}
-.meta{margin:6px 0}.meta b{display:block;font-size:1.1rem;margin-bottom:4px}
+.badge{color:#fff;font-size:.72rem;padding:1px 8px;border-radius:999px;margin-right:6px;white-space:nowrap}
+.who{display:flex;align-items:center;margin-bottom:4px}
+.upd{border:3px solid var(--ink);border-radius:16px;outline:none;margin:14px 6px}.upd h3{margin:0 0 4px}.upd p{white-space:pre-wrap}
+#filters{margin:0 6px 2px}#filters input,#filters select{border-radius:10px}
+.meta{margin:6px 0}.meta b{display:block;font-size:1.1rem}
 #sorts{margin:0 0 -8px}#sorts button{border-radius:999px;padding:5px 14px;margin:0 6px;background:#fffc}
 #sorts button.on{background:var(--head);color:#fff}
 @media(min-width:721px){
@@ -53,7 +57,7 @@ g{cursor:pointer}
 @media(max-width:720px){
  .wrap{grid-template-columns:1fr;padding-bottom:76px}aside{position:static}
  #tabs{position:fixed;left:0;right:0;bottom:0;flex-direction:row;gap:4px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--ink);z-index:5}
- #tabs button{flex:1;margin:0;text-align:center}
+ #tabs button{flex:1;margin:0;text-align:center;font-size:.72rem;padding:10px 2px}
 }
 </style>
 </head>
@@ -62,7 +66,7 @@ g{cursor:pointer}
 <div class="wrap out" id="wrap">
 <aside id="side" hidden>
   <section id="bar"></section>
-  <nav id="tabs"><button data-t="hot">烈火の問題</button><button data-t="tl">タイムライン</button><button data-t="make">マッチ工房</button><button data-t="mine">マイ箱</button></nav>
+  <nav id="tabs"><button data-t="hot">烈火の問題</button><button data-t="tl">タイムライン</button><button data-t="make">マッチ工房</button><button data-t="mine">マイ箱</button><button data-t="info">ℹ アップデート情報</button><button data-t="contact">✉ お問い合わせ</button></nav>
 </aside>
 <main>
 <section id="auth">
@@ -80,6 +84,18 @@ g{cursor:pointer}
   <p id="found"></p>
   <button id="try">自分で解いて投稿</button>
 </section>
+<section id="contact" hidden>
+  <h2>お問い合わせ</h2>
+  <p>要望や不具合を、管理者に送れます。</p>
+  <select id="ckind"><option>要望</option><option>不具合</option><option>その他</option></select>
+  <textarea id="cbody" maxlength="1000" rows="6" placeholder="内容（1000文字まで）" style="width:100%;box-sizing:border-box;font:inherit;padding:8px;border:2px solid var(--ink)"></textarea>
+  <button id="csend">送信</button>
+</section>
+<div id="filters" hidden>
+  <select id="fstat"><option value="all">全ての問題</option><option value="todo">解いてない問題</option><option value="done">解いた問題</option></select>
+  <input id="fname" placeholder="@ハンドルネームで検索" maxlength="20">
+  <select id="fmoves"><option value="0">本数：すべて</option><option value="1">1本</option><option value="2">2本</option><option value="3">3本</option></select>
+</div>
 <div id="sorts" hidden></div>
 <div id="list"></div>
 </main>
@@ -145,6 +161,7 @@ const slot = (m, op, i, full) => '<svg viewBox="0 0 60 92">' + SEG[op ? 'o' : 'd
   return `<g data-i="${i}" data-s="${s}">${full ? ln('transparent', 13) : ''}${lit ? ln('var(--wood)', 5) + `<circle cx="${c}" cy="${d}" r="4" fill="var(--head)"/>` : ln('var(--ghost)', 3)}</g>`;
 }).join('') + '</svg>';
 const prog = xp => { let l = 1, need = 100; while (xp >= need && l < 100) { xp -= need; need += 5; l++; } return l >= 100 ? [1, 1] : [xp, need]; };
+const badge = lv => { const t = (lv - 1) / 10 | 0, b = el('span', MN[t]); b.className = 'badge'; b.style.background = `hsl(${t * 28 + 190}, 45%, 30%)`; return b; };
 const chip = (t, c) => Object.assign(el('span', t), {className: 'chip ' + c});
 
 function show() {
@@ -167,7 +184,8 @@ async function load() {
   stock.innerHTML = Array.from({length: me.stock_max}, (_, i) => { const used = i < me.stock_used;
     return `<svg viewBox="0 0 10 36"><rect x="4" y="8" width="2" height="27" rx="1" fill="${used ? '#555' : 'var(--wood)'}"/><circle cx="5" cy="6" r="4.5" fill="${used ? '#222' : 'var(--head)'}"/></svg>`; }).join('');
   const out = el('button', 'ログアウト'); out.onclick = logout;
-  $('bar').replaceChildren(el('h2', '@' + me.name), row('挑戦者', me.lv_c, CN, me.xp_c), row('作問者', me.lv_m, MN, me.xp_m),
+  const hd = el('h2'); hd.append(badge(me.lv_m), '@' + me.name);
+  $('bar').replaceChildren(hd, row('挑戦者', me.lv_c, CN, me.xp_c), row('作問者', me.lv_m, MN, me.xp_m),
     el('b', `ストック ${me.stock_used}/${me.stock_max}`), stock, el('p', `今日の諦め ${me.giveups}/1`), out);
   render();
 }
@@ -175,28 +193,45 @@ async function load() {
 const SORTS = {hot: [['pop','人気順'],['hard','難問順']], tl: [['new','新しい順'],['ch','挑戦者数順'],['sv','正解者数順']]};
 // 人気 = 挑戦者数+正解者数 / 難問 = 挑戦者数-正解者数（解けていない人が多い）
 const SKEY = {pop: r => r.challengers + r.solved, hard: r => r.challengers - r.solved, new: r => r.id, ch: r => r.challengers, sv: r => r.solved};
-let sortBy = {hot: 'pop', tl: 'new'}, asc = false;
+let sortBy = {hot: 'pop', tl: 'new'}, asc = false, updates = null;
+// アップデート情報は updates.json（[{title, date, body}]、新しい順）から読む
+const infoList = async () => { if (!updates) { try { updates = await (await fetch('updates.json', {cache: 'no-cache'})).json(); } catch { updates = []; } } return updates; };
+const infoCard = u => { const c = el('section'), top = el('div'); c.className = 'upd';
+  if (u.ver) top.append(chip('Ver. ' + u.ver, 'c1')); if (u.type) top.append(chip(u.type, 'c2'));
+  c.append(top, el('h3', u.title), ...(u.date ? [el('small', '更新日 ' + u.date)] : []), el('p', u.body || '')); return c; };
 
 function render() {
   document.querySelectorAll('nav button').forEach(b => b.className = b.dataset.t === tab ? 'on' : '');
   $('make').hidden = tab !== 'make';
-  const base = tab === 'mine' ? rows.filter(r => r.mine || r.status) : tab === 'make' ? [] : rows;
+  $('contact').hidden = tab !== 'contact';
+  if (tab === 'contact') { $('filters').hidden = $('sorts').hidden = true; $('list').replaceChildren(); return; }
+  if (tab === 'info') {
+    $('filters').hidden = $('sorts').hidden = true;
+    infoList().then(u => { if (tab === 'info') $('list').replaceChildren(...(u.length ? u : [{title: 'まだお知らせはありません'}]).map(infoCard)); });
+    return;
+  }
+  const nm = $('fname').value.trim().replace(/^@/, '').toLowerCase(), mv = +$('fmoves').value, st = $('fstat').value;
+  const pass = r => (!nm || r.author.toLowerCase().includes(nm)) && (!mv || r.moves === mv)
+    && (st === 'all' || (st === 'done' ? r.status === 'solved' : !r.mine && r.status !== 'solved'));
+  const base = tab === 'mine' ? rows.filter(r => r.mine || r.status) : tab === 'make' ? [] : rows.filter(pass);
+  $('filters').hidden = tab === 'make' || tab === 'mine';
   const k = tab === 'mine' ? 'new' : sortBy[tab] || 'new', dir = asc && tab === 'tl' && k !== 'new' ? -1 : 1;
   const list = [...base].sort((a, b) => (SKEY[k](b) - SKEY[k](a)) * dir || b.challengers - a.challengers || b.id - a.id);
   const bar = $('sorts'); bar.hidden = tab === 'make' || tab === 'mine'; bar.replaceChildren();
   (SORTS[tab] || []).forEach(([key, label]) => { const b = el('button', label); b.className = key === k ? 'on' : ''; b.onclick = () => { sortBy[tab] = key; render(); }; bar.append(b); });
   if (tab === 'tl' && k !== 'new') { const d = el('button', asc ? '▲ 少ない順' : '▼ 多い順'); d.onclick = () => { asc = !asc; render(); }; bar.append(d); }
   $('list').replaceChildren(...list.map(card));
-  if (tab !== 'make' && !list.length) $('list').append(el('section', tab === 'mine' ? 'まだ何もありません。' : 'まだ問題がありません。マッチ工房で最初の1問を出そう！'));
+  if (tab !== 'make' && !list.length) $('list').append(el('section', tab === 'mine' ? 'まだ何もありません。' : rows.length ? '条件に合う問題がありません。' : 'まだ問題がありません。マッチ工房で最初の1問を出そう！'));
 }
+['fstat', 'fname', 'fmoves'].forEach(i => $(i).oninput = () => render());
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.t; say(''); render(); });
 
 const act = (label, fn) => { const b = el('button', label); b.onclick = async () => { await fn(); }; return b; };
 function card(r) {
-  const sec = el('section'), s = el('div'), mini = el('div'), meta = el('p');
-  mini.className = 'board mini'; meta.className = 'meta';
+  const sec = el('section'), s = el('div'), mini = el('div'), meta = el('p'), who = el('div');
+  mini.className = 'board mini'; meta.className = 'meta'; who.className = 'who';
   mini.innerHTML = [...r.expr].map((c, i) => slot(mask(c), c in OPS, i, false)).join('');
-  meta.append(el('b', '@' + r.author + ' '), chip(`${r.moves}本動かす`, 'c1'), chip(`挑戦者 ${r.challengers}人`, 'c2'), chip(`挑戦中 ${r.active}人`, 'c2'), chip(`正解者 ${r.solved}人`, 'c3'));
+  who.append(badge(r.author_lv), el('b', '@' + r.author)); meta.append(who, chip(`${r.moves}本動かす`, 'c1'), chip(`挑戦者 ${r.challengers}人`, 'c2'), chip(`挑戦中 ${r.active}人`, 'c2'), chip(`正解者 ${r.solved}人`, 'c3'));
   sec.className = 'card ' + (r.mine ? 'k-mine' : r.status === 'active' ? 'k-act' : r.status === 'solved' ? 'k-done' : '');
   sec.append(mini, s); s.append(meta);
   const go = async (fn, a) => { if (await rpc(fn, a)) load(); };
@@ -260,11 +295,16 @@ $('help').onclick = () => {
 };
 $('try').onclick = () => {
   const q = readExpr(); if (!q) return;
+  if (!find(q.expr, q.moves).length) { alert('答えが無いよ...orz'); return; }
   openBoard('投稿前に自分で解こう', q.expr, q.moves, async a => {
     const res = await rpc('post_puzzle', {p_expr: q.expr, p_moves: q.moves, p_answer: a});
     if (res) { $('play').hidden = true; $('expr').value = ''; $('found').textContent = ''; say('投稿しました！'); tab = 'hot'; load(); }
     else $('play').querySelector('p').textContent = $('msg').textContent;
   });
+};
+$('csend').onclick = async () => {
+  const body = $('cbody').value.trim(); if (!body) return say('内容を入力してね');
+  if (await rpc('send_inquiry', {p_kind: $('ckind').value, p_body: body})) { $('cbody').value = ''; say('送信しました。ありがとうございます！'); }
 };
 show();
 </script>
