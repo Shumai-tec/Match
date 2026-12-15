@@ -28,8 +28,8 @@ button{cursor:pointer;font-weight:bold}button:disabled{opacity:.4}
 .stock{display:flex;gap:2px}.stock svg{width:16px;height:36px}
 .chip{background:#ffffffb3;display:inline-block;padding:1px 8px;border:2px solid;margin:2px 6px 2px 0;font-weight:bold;font-size:.85rem}
 .c1{background:var(--head);border-color:var(--head);color:#fff}.c2{color:#0d4a73}.c3{color:#1e6b34}
-.k-mine{--paper:#8fd0e0}.k-act{--paper:#f0a35e}
-@media(prefers-color-scheme:dark){.k-mine{--paper:#6fb2c4}.k-act{--paper:#d98a42}}
+.k-mine{--paper:#8fd0e0}.k-act{--paper:#f0a35e}.k-done{--paper:#c6c6c2}
+@media(prefers-color-scheme:dark){.k-mine{--paper:#6fb2c4}.k-act{--paper:#d98a42}.k-done{--paper:#9d9d99}}
 .ans{grid-column:1/-1;margin-top:10px;border-top:2px dashed var(--ink);padding-top:8px}.sm{justify-content:flex-start}.sm svg{flex:0 1 26px}
 .meta{margin:6px 0}.meta b{display:block;font-size:1.1rem;margin-bottom:4px}
 #sorts{margin:0 0 -8px}#sorts button{border-radius:999px;padding:5px 14px;margin:0 6px;background:#fffc}
@@ -191,7 +191,7 @@ function card(r) {
   mini.className = 'board mini'; meta.className = 'meta';
   mini.innerHTML = [...r.expr].map((c, i) => slot(mask(c), c in OPS, i, false)).join('');
   meta.append(el('b', '@' + r.author + ' '), chip(`${r.moves}本動かす`, 'c1'), chip(`挑戦者 ${r.challengers}人`, 'c2'), chip(`挑戦中 ${r.active}人`, 'c2'), chip(`正解 ${r.solved}人`, 'c3'));
-  sec.className = 'card ' + (r.mine ? 'k-mine' : r.status === 'active' ? 'k-act' : '');
+  sec.className = 'card ' + (r.mine ? 'k-mine' : r.status === 'active' ? 'k-act' : r.status === 'solved' ? 'k-done' : '');
   sec.append(mini, s); s.append(meta);
   const go = async (fn, a) => { if (await rpc(fn, a)) load(); };
   if (r.mine) s.append(el('b', '自分の問題'));
