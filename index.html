@@ -84,6 +84,7 @@ g{cursor:pointer}
 <section id="play" hidden></section>
 <section id="make" hidden>
   <h2>問題を出す</h2>
+  <p><small>空き枠が作れます。「_」は数字用、「~」は記号用です（例：4_+7=4 の _ に棒を足せます）。</small></p>
   <input id="expr" placeholder="例 6+4=4" maxlength="9">
   <select id="moves"><option value="1">1本動かす</option><option value="2">2本動かす</option><option value="3">3本動かす</option></select>
   <button id="help">答えを探す</button>
@@ -126,7 +127,8 @@ try { tok = localStorage.getItem('match-token'); } catch {}
 
 const say = t => $('msg').textContent = t;
 const el = (tag, text) => Object.assign(document.createElement(tag), {textContent: text || ''});
-const mask = c => c in OPS ? OPS[c] : c === '_' ? 0 : DIGITS[c];
+const mask = c => c in OPS ? OPS[c] : c === '_' || c === '~' ? 0 : DIGITS[c];
+const isOpC = c => c in OPS || c === '~'; // _ は数字用の空き枠、~ は記号用の空き枠
 const pc = x => x.toString(2).replace(/0/g, '').length;
 const toChar = (m, op) => m === 0 ? '_' : op ? Object.keys(OPS).find(k => OPS[k] === m) || '?' : DIGITS.includes(m) ? String(DIGITS.indexOf(m)) : '?';
 const sum = s => s.match(/[+-]?\d+/g).reduce((t, n) => t + +n, 0);
@@ -136,7 +138,7 @@ const find = (q, n) => {
   (function go(i, a, off, on) {
     if (off > n || on > n) return;
     if (i === ms.length) { if (off === n && on === n && holds(a.replace(/_/g, ''))) out.push(a); return; }
-    for (const c of (q[i] in OPS ? '+-=_' : '0123456789_')) { const m = mask(c); go(i + 1, a + c, off + pc(ms[i] & ~m), on + pc(m & ~ms[i])); }
+    for (const c of (isOpC(q[i]) ? '+-=_' : '0123456789_')) { const m = mask(c); go(i + 1, a + c, off + pc(ms[i] & ~m), on + pc(m & ~ms[i])); }
   })(0, '', 0, 0);
   return out;
 };
@@ -160,7 +162,7 @@ async function auth(fn) {
 $('login').onclick = () => auth('login');
 $('signup').onclick = () => auth('signup');
 
-const slot = (m, op, i, full) => '<svg viewBox="0 0 60 92">' + SEG[op ? 'o' : 'd'].map(([a,b,c,d], s) => {
+const slot = (m, op, i, full) => '<svg viewBox="0 0 60 92">' + (!full && m === 0 ? '<rect x="8" y="8" width="44" height="76" rx="7" fill="none" stroke="var(--ghost)" stroke-width="3" stroke-dasharray="6 5"/>' : '') + SEG[op ? 'o' : 'd'].map(([a,b,c,d], s) => {
   const ln = (col, w) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
   const lit = m >> s & 1;
   if (!full && !lit) return '';
@@ -240,7 +242,7 @@ const act = (label, fn) => { const b = el('button', label); b.onclick = async ()
 function card(r) {
   const sec = el('section'), s = el('div'), mini = el('div'), meta = el('p'), who = el('div');
   mini.className = 'board mini'; meta.className = 'meta'; who.className = 'who';
-  mini.innerHTML = [...r.expr].map((c, i) => slot(mask(c), c in OPS, i, false)).join('');
+  mini.innerHTML = [...r.expr].map((c, i) => slot(mask(c), isOpC(c), i, false)).join('');
   who.append(badge(r.author_lv), el('b', '@' + r.author)); meta.append(who, chip(`${r.moves}本動かす`, 'c1'), chip(`挑戦者 ${r.challengers}人`, 'c2'), chip(`挑戦中 ${r.active}人`, 'c2'), chip(`正解者 ${r.solved}人`, 'c3'));
   sec.className = 'card ' + (r.mine ? 'k-mine' : r.status === 'active' ? 'k-act' : r.status === 'solved' ? 'k-done' : '');
   sec.append(mini, s); s.append(meta);
@@ -273,7 +275,7 @@ function card(r) {
       const ans = find(r.expr, r.moves);
       box.append(el('b', ans.length ? `答え ${ans.length}通り` : '答えが見つかりません'));
       ans.slice(0, 6).forEach(a => { const row = el('div'); row.className = 'board sm';
-        row.innerHTML = [...a].map((c, i) => slot(mask(c), c in OPS, i, false)).join(''); box.append(row, el('small', a.replace(/_/g, ''))); });
+        row.innerHTML = [...a].map((c, i) => slot(mask(c), isOpC(r.expr[i]), i, false)).join(''); box.append(row, el('small', a.replace(/_/g, ''))); });
     }));
   }
   return sec;
@@ -287,7 +289,7 @@ function burn(expr, ans, done) {
   const mkp = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
   const set = (e, o) => { for (const k in o) e.setAttribute(k, o[k]); }, cl = v => Math.max(0, Math.min(1, v));
   [...ans].forEach((c, i) => {
-    const op = expr[i] in OPS, m = mask(c);
+    const op = isOpC(expr[i]), m = mask(c);
     SEG[op ? 'o' : 'd'].forEach(([a, b, x, y], s) => {
       if (!(m >> s & 1)) return;
       const ox = i * 60, oy = 9;
@@ -318,7 +320,7 @@ function burn(expr, ans, done) {
 }
 
 function openBoard(title, expr, moves, onAnswer) {
-  const box = $('play'), start = [...expr].map(mask), isOp = [...expr].map(c => c in OPS);
+  const box = $('play'), start = [...expr].map(mask), isOp = [...expr].map(isOpC);
   let now = [...start], held = false;
   const board = el('div'); board.className = 'board';
   const info = el('p'), ok = el('button', '答え合わせ'), reset = el('button', 'やり直す'), close = el('button', '閉じる');
@@ -343,7 +345,7 @@ function openBoard(title, expr, moves, onAnswer) {
 
 const readExpr = () => {
   const expr = $('expr').value.trim(), moves = +$('moves').value;
-  if (!/^[0-9+=-]{3,9}$/.test(expr)) { say('数字と + - = で3〜9文字にしてね'); return null; }
+  if (!/^[0-9+=_~-]{3,9}$/.test(expr)) { say('数字と + - = _ ~ で3〜9文字にしてね'); return null; }
   if (holds(expr)) { say('すでに正しい式です。間違った式を入れてね'); return null; }
   say(''); return {expr, moves};
 };
