@@ -36,7 +36,10 @@ button{cursor:pointer;font-weight:bold}button:disabled{opacity:.4}
 #tabs button{display:flex;align-items:center;gap:10px}
 .ic{display:grid;place-items:center;width:36px;height:36px;flex:none;background:#f6d65a;border-radius:9px}.ic svg{width:36px;height:36px}.sh{display:none}
 @media(max-width:720px){nav#tabs button{flex-direction:column;gap:2px;padding:6px 2px}nav#tabs .lb{display:none}nav#tabs .sh{display:block;font-size:.68rem}nav#tabs .ic,nav#tabs .ic svg{width:30px;height:30px}}
-.upd{border:3px solid var(--ink);border-radius:16px;outline:none;margin:14px 6px}.upd h3{margin:0 0 4px}.upd p{white-space:pre-wrap}
+.upd{border:3px solid var(--ink);border-radius:16px;outline:none;margin:14px 6px}.upd h3{margin:0 0 4px}
+.t-design{--paper:#f0a35e}.t-update{--paper:#8fb8e8}.t-imp{--paper:#e8645a}.t-rel{--paper:#8fd19e}.t-other{--paper:#c6c6c2}
+@media(prefers-color-scheme:dark){.t-design{--paper:#d98a42}.t-update{--paper:#6f98c8}.t-imp{--paper:#c95046}.t-rel{--paper:#6fb280}.t-other{--paper:#9d9d99}}
+.upd .chip{background:#14232b;color:#fff;border-color:#14232b}.upd .chip+.chip{background:#fff;color:#14232b}.upd p{white-space:pre-wrap}
 #filters{margin:0 6px 2px}#filters input,#filters select{border-radius:10px}
 .meta{margin:6px 0}.meta b{display:block;font-size:1.1rem}
 #sorts{margin:0 0 -8px}#sorts button{border-radius:999px;padding:5px 14px;margin:0 6px;background:#fffc}
@@ -202,7 +205,8 @@ const SKEY = {pop: r => r.challengers + r.solved, hard: r => r.challengers - r.s
 let sortBy = {hot: 'pop', tl: 'new'}, asc = false, updates = null;
 // アップデート情報は updates.json（[{title, date, body}]、新しい順）から読む
 const infoList = async () => { if (!updates) { try { updates = await (await fetch('updates.json', {cache: 'no-cache'})).json(); } catch { updates = []; } } return updates; };
-const infoCard = u => { const c = el('section'), top = el('div'); c.className = 'upd';
+const TYPEC = {'Design Update': 't-design', 'Update': 't-update', 'Important Update': 't-imp', 'Release': 't-rel'};
+const infoCard = u => { const c = el('section'), top = el('div'); c.className = 'upd ' + (TYPEC[u.type] || 't-other');
   if (u.ver) top.append(chip('Ver. ' + u.ver, 'c1')); if (u.type) top.append(chip(u.type, 'c2'));
   c.append(top, el('h3', u.title), ...(u.date ? [el('small', '更新日 ' + u.date)] : []), el('p', u.body || '')); return c; };
 
