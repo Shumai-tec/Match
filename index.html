@@ -21,7 +21,7 @@ section{background:var(--paper);border:3px double var(--ink);outline:6px solid v
 aside section{margin:8px 6px 18px}
 input,select,button{font:inherit;padding:8px;margin:3px;border:2px solid var(--ink);background:#fff;color:#14232b}
 button{cursor:pointer;font-weight:bold}button:disabled{opacity:.4}
-#tabs{display:flex;flex-direction:column}#tabs button{margin:5px 0;padding:12px 14px;border-radius:12px;text-align:left}
+#tabs{display:flex;flex-direction:column}#tabs button{margin:5px 0;padding:4px 8px;border-radius:12px;text-align:left}
 #tabs button.on{background:var(--head);color:#fff}
 .bar{height:8px;background:#0003;margin:3px 0}.bar i{display:block;height:100%;background:var(--head)}
 #bar div{margin-bottom:10px}#bar h2{margin:0 0 10px}
@@ -33,6 +33,9 @@ button{cursor:pointer;font-weight:bold}button:disabled{opacity:.4}
 .ans{grid-column:1/-1;margin-top:10px;border-top:2px dashed var(--ink);padding-top:8px}.sm{justify-content:flex-start}.sm svg{flex:0 1 26px}
 .badge{color:#fff;font-size:.72rem;padding:1px 8px;border-radius:999px;margin-right:6px;white-space:nowrap}
 .who{display:flex;align-items:center;margin-bottom:4px}
+#tabs button{display:flex;align-items:center;gap:10px}
+.ic{display:grid;place-items:center;width:36px;height:36px;flex:none;background:#f6d65a;border-radius:9px}.ic svg{width:36px;height:36px}.sh{display:none}
+@media(max-width:720px){nav#tabs button{flex-direction:column;gap:2px;padding:6px 2px}nav#tabs .lb{display:none}nav#tabs .sh{display:block;font-size:.68rem}nav#tabs .ic,nav#tabs .ic svg{width:30px;height:30px}}
 .upd{border:3px solid var(--ink);border-radius:16px;outline:none;margin:14px 6px}.upd h3{margin:0 0 4px}.upd p{white-space:pre-wrap}
 #filters{margin:0 6px 2px}#filters input,#filters select{border-radius:10px}
 .meta{margin:6px 0}.meta b{display:block;font-size:1.1rem}
@@ -66,7 +69,7 @@ g{cursor:pointer}
 <div class="wrap out" id="wrap">
 <aside id="side" hidden>
   <section id="bar"></section>
-  <nav id="tabs"><button data-t="hot">烈火の問題</button><button data-t="tl">タイムライン</button><button data-t="make">マッチ工房</button><button data-t="mine">マイ箱</button><button data-t="info">ℹ アップデート情報</button><button data-t="contact">✉ お問い合わせ</button></nav>
+  <nav id="tabs"></nav>
 </aside>
 <main>
 <section id="auth">
@@ -190,6 +193,9 @@ async function load() {
   render();
 }
 
+const TAB_ICONS = {"hot": "<line x1=\"8\" y1=\"30\" x2=\"21\" y2=\"17\" stroke=\"#a8672a\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><circle cx=\"24\" cy=\"14\" r=\"4.5\" fill=\"#c9262c\"/><path d=\"M24 9C20 6 23 3 22 0C28 3 28 7 24 9Z\" fill=\"#f5a623\"/>", "tl": "<g stroke=\"#a8672a\" stroke-width=\"3.5\" stroke-linecap=\"round\"><line x1=\"12\" y1=\"9\" x2=\"31\" y2=\"9\"/><line x1=\"12\" y1=\"18\" x2=\"25\" y2=\"18\"/><line x1=\"12\" y1=\"27\" x2=\"31\" y2=\"27\"/></g><g fill=\"#c9262c\"><circle cx=\"9\" cy=\"9\" r=\"3.5\"/><circle cx=\"9\" cy=\"18\" r=\"3.5\"/><circle cx=\"9\" cy=\"27\" r=\"3.5\"/></g>", "make": "<line x1=\"10\" y1=\"29\" x2=\"23\" y2=\"16\" stroke=\"#a8672a\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><rect x=\"17\" y=\"6\" width=\"16\" height=\"8\" rx=\"2\" fill=\"#5a6770\" transform=\"rotate(45 25 10)\"/><line x1=\"7\" y1=\"33\" x2=\"16\" y2=\"33\" stroke=\"#a8672a\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><circle cx=\"5.5\" cy=\"33\" r=\"2.5\" fill=\"#c9262c\"/>", "mine": "<g stroke=\"#a8672a\" stroke-width=\"2.5\" stroke-linecap=\"round\"><line x1=\"12\" y1=\"12\" x2=\"12\" y2=\"6\"/><line x1=\"18\" y1=\"12\" x2=\"18\" y2=\"5\"/><line x1=\"24\" y1=\"12\" x2=\"24\" y2=\"6\"/></g><g fill=\"#c9262c\"><circle cx=\"12\" cy=\"5\" r=\"2.5\"/><circle cx=\"18\" cy=\"4\" r=\"2.5\"/><circle cx=\"24\" cy=\"5\" r=\"2.5\"/></g><rect x=\"5\" y=\"12\" width=\"26\" height=\"19\" rx=\"2\" fill=\"#f6d65a\" stroke=\"#14232b\" stroke-width=\"2\"/><rect x=\"5\" y=\"19\" width=\"26\" height=\"6\" fill=\"#c9262c\"/>", "info": "<line x1=\"18\" y1=\"17\" x2=\"18\" y2=\"31\" stroke=\"#a8672a\" stroke-width=\"5\" stroke-linecap=\"round\"/><circle cx=\"18\" cy=\"8\" r=\"4.5\" fill=\"#c9262c\"/>", "contact": "<rect x=\"4\" y=\"9\" width=\"28\" height=\"20\" rx=\"3\" fill=\"#fff\" stroke=\"#14232b\" stroke-width=\"2\"/><path d=\"M5 11L18 21L31 11\" fill=\"none\" stroke=\"#14232b\" stroke-width=\"2\"/><circle cx=\"31\" cy=\"9\" r=\"4\" fill=\"#c9262c\"/>"};
+const TABS = [["hot", "烈火の問題", "烈火"], ["tl", "タイムライン", "タイムライン"], ["make", "マッチ工房", "工房"], ["mine", "マイ箱", "マイ箱"], ["info", "アップデート情報", "お知らせ"], ["contact", "お問い合わせ", "問合せ"]];
+$('tabs').innerHTML = TABS.map(([t, long, short]) => `<button data-t="${t}"><span class="ic"><svg viewBox="0 0 36 36" aria-hidden="true">${TAB_ICONS[t]}</svg></span><span class="lb">${long}</span><span class="sh">${short}</span></button>`).join('');
 const SORTS = {hot: [['pop','人気順'],['hard','難問順']], tl: [['new','新しい順'],['ch','挑戦者数順'],['sv','正解者数順']]};
 // 人気 = 挑戦者数+正解者数 / 難問 = 挑戦者数-正解者数（解けていない人が多い）
 const SKEY = {pop: r => r.challengers + r.solved, hard: r => r.challengers - r.solved, new: r => r.id, ch: r => r.challengers, sv: r => r.solved};
