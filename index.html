@@ -247,7 +247,18 @@ function card(r) {
   else s.append(
     act('回答する！', () => openBoard('回答', r.expr, r.moves, async a => {
       const res = await rpc('solve_puzzle', {p_id: r.id, p_answer: a});
-      if (res && res.ok) { $('play').hidden = true; say('🔥 正解！'); load(); }
+      if (res && res.ok) {
+        const before = me.xp_c, loaded = load();
+        burn(r.expr, a, async () => {
+          await loaded;
+          const gain = me.xp_c - before, box = $('play'), t = el('div', '正解！'), c = el('button', '閉じる'), p = el('p', gain > 0 ? `+${gain}XP` : '');
+          t.style.cssText = 'font-family:"Dela Gothic One",sans-serif;font-size:2.4rem;text-align:center;transform:scale(.6);opacity:0;transition:transform .35s cubic-bezier(.3,1.6,.5,1),opacity .25s';
+          p.style.cssText = 'text-align:center;margin:4px 0';
+          c.onclick = () => box.hidden = true;
+          box.replaceChildren(t, p, c);
+          requestAnimationFrame(() => { t.style.transform = 'scale(1)'; t.style.opacity = 1; });
+        });
+      }
       else if (res) $('play').querySelector('p').textContent = 'ざんねん、式が成り立ちません';
     })),
     act('諦める', () => confirm('諦めますか？（1日1問まで）') && go('giveup', {p_id: r.id})));
@@ -262,6 +273,44 @@ function card(r) {
     }));
   }
   return sec;
+}
+
+// 正解の演出: 火がつく → 燃えて短くなる → パッと消える → 正解！（タップでスキップ）
+function burn(expr, ans, done) {
+  const box = $('play'), NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), FL = 'M0 4C-7 -1 -3 -8 -1 -14C3 -8 8 -3 0 4Z', st = [];
+  svg.setAttribute('viewBox', `0 0 ${expr.length * 60} 110`);
+  svg.style.cssText = `display:block;margin:0 auto;width:100%;max-width:${expr.length * 62}px;cursor:pointer`;
+  const mkp = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
+  const set = (e, o) => { for (const k in o) e.setAttribute(k, o[k]); }, cl = v => Math.max(0, Math.min(1, v));
+  [...ans].forEach((c, i) => {
+    const op = expr[i] in OPS, m = mask(c);
+    SEG[op ? 'o' : 'd'].forEach(([a, b, x, y], s) => {
+      if (!(m >> s & 1)) return;
+      const ox = i * 60, oy = 9;
+      st.push({ax: a + ox, ay: b + oy, hx: x + ox, hy: y + oy, r: .8 + Math.random() * .2, dl: Math.random() * .3,
+        ch: mkp('line', {stroke: '#3b2f28', 'stroke-width': 5, 'stroke-linecap': 'round'}),
+        w: mkp('line', {stroke: '#a8672a', 'stroke-width': 5, 'stroke-linecap': 'round'}),
+        h: mkp('circle', {r: 4, fill: '#c9262c'}),
+        f: mkp('path', {d: FL, fill: '#f5a623', opacity: 0}), g: mkp('path', {d: FL, fill: '#ffe27a', opacity: 0})});
+    });
+  });
+  const draw = T => {
+    const ig = cl(T / .5), fl = cl((T - 1.9) / .25), fd = cl((T - 2.15) / .25);
+    st.forEach((k, i) => {
+      const t = cl((T - .5 - k.dl) / 1.4) * k.r * .92, fx = k.hx + (k.ax - k.hx) * t, fy = k.hy + (k.ay - k.hy) * t;
+      set(k.w, {x1: k.ax, y1: k.ay, x2: fx, y2: fy});
+      set(k.ch, {x1: fx, y1: fy, x2: k.hx, y2: k.hy, opacity: t > .02 ? 1 : 0});
+      set(k.h, {cx: k.hx, cy: k.hy, opacity: t > .06 ? 0 : 1});
+      const fk = (.9 + .2 * Math.sin(T * 28 + i * 1.7)) * ig * (1 + fl * 1.2) * (1 - fd);
+      set(k.f, {transform: `translate(${fx},${fy}) scale(${fk * 1.1},${fk * 1.3})`, opacity: ig > 0 ? 1 : 0});
+      set(k.g, {transform: `translate(${fx},${fy + 1}) scale(${fk * .6},${fk * .7})`, opacity: ig > 0 ? 1 : 0});
+    });
+    svg.style.opacity = 1 - fd;
+  };
+  box.replaceChildren(svg); box.hidden = false; box.scrollIntoView({block: 'nearest'});
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
+  let t0 = performance.now(); svg.onclick = () => { t0 = performance.now() - 2400; };
+  (function f(now) { const T = (now - t0) / 1000; draw(Math.min(T, 2.4)); if (T < 2.4) requestAnimationFrame(f); else done(); })(t0);
 }
 
 function openBoard(title, expr, moves, onAnswer) {
