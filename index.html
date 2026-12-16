@@ -162,7 +162,7 @@ async function auth(fn) {
 $('login').onclick = () => auth('login');
 $('signup').onclick = () => auth('signup');
 
-const slot = (m, op, i, full) => '<svg viewBox="0 0 60 92">' + (!full && m === 0 ? '<rect x="8" y="8" width="44" height="76" rx="7" fill="none" stroke="var(--ghost)" stroke-width="3" stroke-dasharray="6 5"/>' : '') + SEG[op ? 'o' : 'd'].map(([a,b,c,d], s) => {
+const slot = (m, op, i, full) => '<svg viewBox="0 0 60 92">' + (!full && m === 0 ? (op ? '<g stroke="var(--ghost)" stroke-width="4" stroke-dasharray="5 5"><line x1="12" y1="46" x2="48" y2="46"/><line x1="30" y1="26" x2="30" y2="66"/><line x1="12" y1="64" x2="48" y2="64"/></g>' : '<rect x="8" y="8" width="44" height="76" rx="7" fill="none" stroke="var(--ghost)" stroke-width="3" stroke-dasharray="6 5"/>') : '') + SEG[op ? 'o' : 'd'].map(([a,b,c,d], s) => {
   const ln = (col, w) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
   const lit = m >> s & 1;
   if (!full && !lit) return '';
