@@ -199,7 +199,7 @@ async function load() {
 }
 
 const TAB_ICONS = {"hot": "<line x1=\"8\" y1=\"30\" x2=\"21\" y2=\"17\" stroke=\"#a8672a\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><circle cx=\"24\" cy=\"14\" r=\"4.5\" fill=\"#c9262c\"/><path d=\"M24 9C20 6 23 3 22 0C28 3 28 7 24 9Z\" fill=\"#f5a623\"/>", "tl": "<g stroke=\"#a8672a\" stroke-width=\"3.5\" stroke-linecap=\"round\"><line x1=\"12\" y1=\"9\" x2=\"31\" y2=\"9\"/><line x1=\"12\" y1=\"18\" x2=\"25\" y2=\"18\"/><line x1=\"12\" y1=\"27\" x2=\"31\" y2=\"27\"/></g><g fill=\"#c9262c\"><circle cx=\"9\" cy=\"9\" r=\"3.5\"/><circle cx=\"9\" cy=\"18\" r=\"3.5\"/><circle cx=\"9\" cy=\"27\" r=\"3.5\"/></g>", "make": "<line x1=\"10\" y1=\"29\" x2=\"23\" y2=\"16\" stroke=\"#a8672a\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><rect x=\"17\" y=\"6\" width=\"16\" height=\"8\" rx=\"2\" fill=\"#5a6770\" transform=\"rotate(45 25 10)\"/><line x1=\"7\" y1=\"33\" x2=\"16\" y2=\"33\" stroke=\"#a8672a\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><circle cx=\"5.5\" cy=\"33\" r=\"2.5\" fill=\"#c9262c\"/>", "mine": "<g stroke=\"#a8672a\" stroke-width=\"2.5\" stroke-linecap=\"round\"><line x1=\"12\" y1=\"12\" x2=\"12\" y2=\"6\"/><line x1=\"18\" y1=\"12\" x2=\"18\" y2=\"5\"/><line x1=\"24\" y1=\"12\" x2=\"24\" y2=\"6\"/></g><g fill=\"#c9262c\"><circle cx=\"12\" cy=\"5\" r=\"2.5\"/><circle cx=\"18\" cy=\"4\" r=\"2.5\"/><circle cx=\"24\" cy=\"5\" r=\"2.5\"/></g><rect x=\"5\" y=\"12\" width=\"26\" height=\"19\" rx=\"2\" fill=\"#f6d65a\" stroke=\"#14232b\" stroke-width=\"2\"/><rect x=\"5\" y=\"19\" width=\"26\" height=\"6\" fill=\"#c9262c\"/>", "info": "<line x1=\"18\" y1=\"17\" x2=\"18\" y2=\"31\" stroke=\"#a8672a\" stroke-width=\"5\" stroke-linecap=\"round\"/><circle cx=\"18\" cy=\"8\" r=\"4.5\" fill=\"#c9262c\"/>", "contact": "<rect x=\"4\" y=\"9\" width=\"28\" height=\"20\" rx=\"3\" fill=\"#fff\" stroke=\"#14232b\" stroke-width=\"2\"/><path d=\"M5 11L18 21L31 11\" fill=\"none\" stroke=\"#14232b\" stroke-width=\"2\"/><circle cx=\"31\" cy=\"9\" r=\"4\" fill=\"#c9262c\"/>"};
-const TABS = [["hot", "烈火の問題", "烈火"], ["tl", "タイムライン", "タイムライン"], ["make", "マッチ工房", "工房"], ["mine", "マイ箱", "マイ箱"], ["info", "アップデート情報", "お知らせ"], ["contact", "お問い合わせ", "問合せ"]];
+const TABS = [["hot", "烈火の問題", "烈火"], ["tl", "タイムライン", "タイムライン"], ["make", "マッチ工房", "工房"], ["mine", "マイマッチ箱", "マイ箱"], ["info", "アップデート情報", "お知らせ"], ["contact", "お問い合わせ", "問合せ"]];
 $('tabs').innerHTML = TABS.map(([t, long, short]) => `<button data-t="${t}"><span class="ic"><svg viewBox="0 0 36 36" aria-hidden="true">${TAB_ICONS[t]}</svg></span><span class="lb">${long}</span><span class="sh">${short}</span></button>`).join('');
 const SORTS = {hot: [['pop','人気順'],['hard','難問順']], tl: [['new','新しい順'],['ch','挑戦者数順'],['sv','正解者数順']]};
 // 人気 = 挑戦者数+正解者数 / 難問 = 挑戦者数-正解者数（解けていない人が多い）
@@ -212,6 +212,8 @@ const infoCard = u => { const c = el('section'), top = el('div'); c.className = 
   if (u.ver) top.append(chip('Ver. ' + u.ver, 'c1')); if (u.type) top.append(chip(u.type, 'c2'));
   c.append(top, el('h3', u.title), ...(u.date ? [el('small', '更新日 ' + u.date)] : []), el('p', u.body || '')); return c; };
 
+const MINEF = [['all', 'すべて'], ['made', '自分の問題'], ['act', '挑戦中'], ['done', '解いた']];
+let mineF = 'all';
 function render() {
   document.querySelectorAll('nav button').forEach(b => b.className = b.dataset.t === tab ? 'on' : '');
   $('make').hidden = tab !== 'make';
@@ -225,15 +227,16 @@ function render() {
   const nm = $('fname').value.trim().replace(/^@/, '').toLowerCase(), mv = +$('fmoves').value, st = $('fstat').value;
   const pass = r => (!nm || r.author.toLowerCase().includes(nm)) && (!mv || r.moves === mv)
     && (st === 'all' || (st === 'done' ? r.status === 'solved' : !r.mine && r.status !== 'solved'));
-  const base = tab === 'mine' ? rows.filter(r => r.mine || r.status) : tab === 'make' ? [] : rows.filter(pass);
+  const base = tab === 'mine' ? rows.filter(r => (r.mine || r.status) && (mineF === 'all' || (mineF === 'made' ? r.mine : mineF === 'act' ? r.status === 'active' : r.status === 'solved'))) : tab === 'make' ? [] : rows.filter(pass);
   $('filters').hidden = tab === 'make' || tab === 'mine';
   const k = tab === 'mine' ? 'new' : sortBy[tab] || 'new', dir = asc && tab === 'tl' && k !== 'new' ? -1 : 1;
   const list = [...base].sort((a, b) => (SKEY[k](b) - SKEY[k](a)) * dir || b.challengers - a.challengers || b.id - a.id);
-  const bar = $('sorts'); bar.hidden = tab === 'make' || tab === 'mine'; bar.replaceChildren();
+  const bar = $('sorts'); bar.hidden = tab === 'make'; bar.replaceChildren();
   (SORTS[tab] || []).forEach(([key, label]) => { const b = el('button', label); b.className = key === k ? 'on' : ''; b.onclick = () => { sortBy[tab] = key; render(); }; bar.append(b); });
+  if (tab === 'mine') MINEF.forEach(([key, label]) => { const b = el('button', label); b.className = key === mineF ? 'on' : ''; b.onclick = () => { mineF = key; render(); }; bar.append(b); });
   if (tab === 'tl' && k !== 'new') { const d = el('button', asc ? '▲ 少ない順' : '▼ 多い順'); d.onclick = () => { asc = !asc; render(); }; bar.append(d); }
   $('list').replaceChildren(...list.map(card));
-  if (tab !== 'make' && !list.length) $('list').append(el('section', tab === 'mine' ? 'まだ何もありません。' : rows.length ? '条件に合う問題がありません。' : 'まだ問題がありません。マッチ工房で最初の1問を出そう！'));
+  if (tab !== 'make' && !list.length) $('list').append(el('section', tab === 'mine' ? (mineF === 'all' ? 'まだ何もありません。' : '該当する問題がありません。') : rows.length ? '条件に合う問題がありません。' : 'まだ問題がありません。マッチ工房で最初の1問を出そう！'));
 }
 ['fstat', 'fname', 'fmoves'].forEach(i => $(i).oninput = () => render());
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.t; say(''); render(); });
